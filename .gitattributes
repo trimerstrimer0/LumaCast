@@ -1,0 +1,10 @@
+* -text
+*.md text eol=lf
+*.ps1 text eol=crlf
+*.exe binary
+*.dll binary
+*.lib binary
+*.ico binary
+*.jpg binary
+*.png binary
+*.zip binary
