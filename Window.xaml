@@ -200,6 +200,13 @@
      </StackPanel>
     </Border>
     <TextBlock Name="androidHeading" Text="Подключение Android" FontSize="26" FontWeight="SemiBold" Margin="0,13,0,15"/>
+    <ToggleButton Name="controlPhone" Visibility="Collapsed" Style="{StaticResource setting}" Height="46"
+                  ToolTip="Переключить ввод мышью и клавиатурой. Окно видео откроется заново.">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE765;" FontSize="18" Margin="0,2,10,0"/>
+        <TextBlock Name="controlLabel" Text="Управлять с ПК" FontWeight="SemiBold"/>
+      </StackPanel>
+    </ToggleButton>
     <Button Name="reconnect" Visibility="Collapsed" Margin="0,0,0,12" Foreground="#FFB596" FontWeight="SemiBold" HorizontalContentAlignment="Center" Height="42"><TextBlock Name="reconnectLabel" MaxWidth="320" TextTrimming="CharacterEllipsis"/></Button>
     <StackPanel Name="androidSteps">
      <DockPanel><Border Style="{StaticResource number}"><TextBlock Style="{StaticResource n}" Text="1"/></Border><TextBlock Name="a1" VerticalAlignment="Center" TextWrapping="Wrap"/></DockPanel>

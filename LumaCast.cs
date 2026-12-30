@@ -23,8 +23,8 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 using Path=System.IO.Path;
 
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 partial class LumaCast {
  static Stream Asset(string name) {return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);}
 #if INSTALLED

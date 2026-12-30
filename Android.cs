@@ -74,7 +74,7 @@ partial class LumaCast {
     T("a1").Text=present?"Включите Wi-Fi на ПК и телефоне. Нажмите «Открыть приёмник».":"Включите Wi-Fi. Один раз установите «Беспроводной дисплей» кнопкой внизу.";
     T("a2").Text="На Android откройте шторку и выберите Smart View или «Трансляция».";
     T("a3").Text="Выберите этот ПК в списке на телефоне. Подтвердите запрос Windows.";
-    T("androidHint").Text="Нужен Miracast на обоих устройствах. Если ПК не виден, выберите QR или USB.";
+    T("androidHint").Text="Нужен Miracast на обоих устройствах. Для управления с ПК выберите QR или USB.";
     Card("\uE7F4",Environment.MachineName,"Имя компьютера для поиска на телефоне");
     B("power").IsEnabled=!installingDisplay;
     B("power").Content=installingDisplay?"Установка…":present?"Открыть приёмник":"Установить дисплей";
@@ -154,6 +154,7 @@ partial class LumaCast {
    w.Activated+=(s,e)=>{if(android&&simpleCast&&!installingDisplay&&DisplayApp()!=null&&(string)B("power").Content=="Установить дисплей")CastPage();};
    Get<RadioButton>("wifiTab").Checked+=(s,e)=>ChangeMethod(false);
    Get<RadioButton>("usbTab").Checked+=(s,e)=>ChangeMethod(true);
+   Toggle("controlPhone").Click+=(s,e)=>RestartViewer();
    B("rotate").Click+=(s,e)=>{
      var m=new ContextMenu{PlacementTarget=B("rotate"),Placement=PlacementMode.Top};
      for(int i=0;i<4;i++){
@@ -196,6 +197,7 @@ partial class LumaCast {
  }
  void HaltAndroid(){
    androidId++;
+   ResetControl();
    Visible("reconnect",false);
    rememberedEndpoint=rememberedId=null;
    EndProcess(viewer);viewer=null;
@@ -239,7 +241,7 @@ partial class LumaCast {
       MessageBox.Show(w,"Для подключения без отладки нужен Miracast. Включите Wi-Fi на ПК и телефоне. В дополнительных компонентах Windows выберите «Просмотреть компоненты», найдите «Беспроводной дисплей» и установите его один раз. Для установки может понадобиться интернет. Вернитесь в LumaCast и откройте приёмник.\n\nНа телефоне нажмите Smart View или «Трансляция» и выберите имя компьютера. Если телефон поддерживает только Google Cast, используйте QR или USB. Разрешайте только свои запросы. Показом управляет Windows.","Android · Miracast",MessageBoxButton.OK,MessageBoxImage.Information);
       return;
    }
-   MessageBox.Show(w,"Android 11 и новее поддерживает сопряжение по Wi-Fi. Для USB нужен Android 5 или новее. Устанавливать приложение на телефон не требуется.\n\nЕсли раздел «Для разработчиков» скрыт, откройте «О телефоне» и нажмите на «Номер сборки» 7 раз. На Samsung он находится в «Сведениях о ПО». Для Wi-Fi используйте сканер в разделе беспроводной отладки, а не обычную камеру.\n\nУже связанный телефон выберите через «Устройства». Если не видите его, используйте новый QR-код или USB. Проверьте, что Wi-Fi не изолирует клиентов.\n\nLumaCast использует scrcpy только для просмотра. Сама отладка даёт компьютеру расширенные возможности. Отключите её после работы. Для удаления доверия выберите ПК в «Беспроводной отладке» и нажмите «Забыть».\n\nАвто следует ориентации экрана телефона. В окне видео Alt + ← или → поворачивает изображение, Alt + F включает полный экран.","Android · LumaCast",MessageBoxButton.OK,MessageBoxImage.Information);
+   MessageBox.Show(w,"Android 11 и новее поддерживает сопряжение по Wi-Fi. Для USB нужен Android 5 или новее. Устанавливать приложение на телефон не требуется.\n\nЕсли раздел «Для разработчиков» скрыт, откройте «О телефоне» и нажмите на «Номер сборки» 7 раз. На Samsung он находится в «Сведениях о ПО». Для Wi-Fi используйте сканер в разделе беспроводной отладки, а не обычную камеру.\n\nУже связанный телефон выберите через «Устройства». Если не видите его, используйте новый QR-код или USB. Проверьте, что Wi-Fi не изолирует клиентов.\n\nПосле подключения нажмите «Управлять с ПК». Правый клик — назад, средний — домой. Нажмите «Отключить управление», чтобы оставить только просмотр. На некоторых Xiaomi для ввода дополнительно нужна «Отладка по USB (настройки безопасности)» и перезагрузка.\n\n Сама отладка даёт компьютеру расширенные возможности. Отключите её после работы. Для удаления доверия выберите ПК в «Беспроводной отладке» и нажмите «Забыть».\n\nАвто следует ориентации экрана телефона. В окне видео Alt + ← или → поворачивает изображение, Alt + F включает полный экран.","Android · LumaCast",MessageBoxButton.OK,MessageBoxImage.Information);
  }
  static string Nonce(int bytes){
    byte[] b=new byte[bytes];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(b);
@@ -425,30 +427,52 @@ partial class LumaCast {
       if(cable&&android&&usb&&viewer==null&&Valid(token)){B("power").IsEnabled=true;B("power").Content="Подключить USB";}
    }
  }
+ void ResetControl(){
+   Toggle("controlPhone").IsChecked=false;
+   Visible("controlPhone",false);
+ }
  void RestartViewer(){
    string id=serial,title=T("cardTitle").Text;
-   if(id==null)return;
-   Play(new Device{Serial=id,Title=title,Status="device"});
+   if(id==null||viewer==null||viewer.HasExited){ResetControl();return;}
+   Play(new Device{Serial=id,Title=title,Status="device"},Toggle("controlPhone").IsChecked==true);
  }
- void Play(Device selected){
+ string ViewerArgs(string device,bool control){
+   string mode=control?"Управление":"Просмотр";
+   string args="--serial="+device+" --window-title=\"LumaCast · Android · "+mode+"\" --no-power-on --max-size=1920 --display-orientation="+(90*rotation);
+   args+=control?" --no-clipboard-autosync":" --no-control";
+   if(Toggle("sound").IsChecked!=true)args+=" --no-audio";
+   if(Toggle("full").IsChecked==true)args+=" --fullscreen";
+   return args;
+ }
+ void Play(Device selected,bool control=false){
    if(!android||closing||selected.Status!="device"||simpleCast)return;
    B("power").IsEnabled=true;
    Visible("reconnect",false);
    int token=++androidId;
    EndProcess(viewer);viewer=null;
    serial=selected.Serial;
-   string args="--serial="+serial+" --window-title=\"LumaCast · Android\" --no-control --no-power-on --max-size=1920 --display-orientation="+(90*rotation);
-   if(Toggle("sound").IsChecked!=true)args+=" --no-audio";
-   if(Toggle("full").IsChecked==true)args+=" --fullscreen";
+   string args=ViewerArgs(serial,control);
 #if INTEGRATION
-   if(testAndroid)args+=" --no-window --no-audio --time-limit=6 --record=cast-test.mkv";
+   if(testAndroid&&Environment.GetCommandLineArgs().Contains("--test-control"))
+      args+=" --no-audio --window-x=10000 --window-y=10000 --window-width=360 --window-height=640";
+   else if(testAndroid)args+=" --no-window --no-audio --time-limit=6 --record=cast-test.mkv";
 #endif
    Get<Image>("qr").Source=null;
    Card("\uE7F4",selected.Title,"Открываем окно трансляции…");
-   Visible("androidSteps",false);T("androidHeading").Text="Экран Android";
-   T("androidHint").Text="В окне видео Alt + ← или → поворачивает изображение. Alt + F включает полный экран. Настройки внизу перезапускают только видео.";
+   Visible("androidSteps",false);
+   Toggle("controlPhone").IsChecked=control;
+   T("controlLabel").Text=control?"Отключить управление":"Управлять с ПК";
+   Visible("controlPhone",true);
+   T("androidHeading").Text=control?"Мышь и клавиатура":"Только просмотр";
+   T("androidHint").Text=control?
+     "Левый клик — касание. Зажмите и тяните для свайпа. Правый клик — назад, средний — домой. Для ввода нажмите на поле в окне видео.\n\nAlt + F — полный экран. Alt + ← или → — поворот.":
+     "Чтобы пользоваться мышью и клавиатурой, включите управление. Окно видео откроется заново. При следующем подключении управление выключится.\n\nAlt + F — полный экран. Alt + ← или → — поворот.";
    B("power").Content="Остановить";State("Подключение…","#FFB571");
    var info=Command("scrcpy.exe",args);
+#if INTEGRATION
+   if(testAndroid&&Environment.GetCommandLineArgs().Contains("--test-control"))
+      info.EnvironmentVariables.Remove("SDL_VIDEODRIVER");
+#endif
    if(testAndroid)info.WorkingDirectory=testDir;
    var p=new Process{StartInfo=info,EnableRaisingEvents=true};
    viewer=p;
@@ -457,14 +481,16 @@ partial class LumaCast {
 #if INTEGRATION
      if(testAndroid)Post(()=>TraceTest(line));
 #endif
+     if(control&&line.Contains("INJECT_EVENTS"))
+        Post(()=>{if(Valid(token))T("androidHint").Text="Телефон запретил ввод. На некоторых Xiaomi нужна «Отладка по USB (настройки безопасности)» и перезагрузка телефона. Можно отключить управление и продолжить просмотр.";});
      if(line.Contains("Texture:")||line.Contains("Renderer:")||line.Contains("Recording started")||line.Contains("New texture:"))
-        Post(()=>{if(Valid(token)){State("Экран подключён","#5ADDA0");T("cardHint").Text="Трансляция в отдельном окне";}});
+        Post(()=>{if(Valid(token)){State("Экран подключён","#5ADDA0");T("cardHint").Text=control?"Управление с ПК включено":"Трансляция в отдельном окне";}});
    };
    p.ErrorDataReceived+=changed;p.OutputDataReceived+=changed;
    p.Exited+=(s,e)=>Post(()=>{
        if(!Valid(token))return;
        var exit=p.ExitCode;
-       viewer=null;p.Dispose();serial=null;
+       viewer=null;p.Dispose();serial=null;ResetControl();
        if(exit!=0)AndroidError("Не удалось получить видео. Проверьте связь и разрешение отладки, попробуйте отключить звук.");
        else{
           Card("\uE71A","Трансляция завершена","Выберите телефон в меню «Устройства»");
@@ -478,6 +504,60 @@ partial class LumaCast {
       p.BeginErrorReadLine();p.BeginOutputReadLine();
    }catch{AndroidError("Не удалось запустить scrcpy.");}
  }
+#if INTEGRATION
+ [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PostMessageW")]
+ static extern bool SendTestInput(IntPtr window,uint message,IntPtr buttons,IntPtr point);
+ async Task TestControl(Device emulator){
+   // Only invoked for the isolated test emulator on the loopback interface.
+   if(emulator.Serial!="127.0.0.1:5577")throw new InvalidOperationException();
+   string shell="-s "+emulator.Serial+" shell ";
+   const string settings="am start -W -f 0x10008000 -a android.settings.SETTINGS";
+   const string activity="dumpsys activity activities | grep topResumedActivity";
+   await Adb(androidId,shell+settings);
+   Play(emulator);
+   for(int i=0;i<3;i++){
+      if(i>0){
+        Toggle("controlPhone").IsChecked=i==1;
+        Toggle("controlPhone").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+      }
+      for(int k=0;k<50&&viewer!=null;k++){
+         viewer.Refresh();
+         if(viewer.MainWindowHandle!=IntPtr.Zero)break;
+         await Task.Delay(200);
+      }
+      await Task.Delay(1500);
+      if(viewer==null||viewer.MainWindowHandle==IntPtr.Zero){TraceTest("No viewer");break;}
+      Snapshot("control-"+i+".png");
+      var hwnd=viewer.MainWindowHandle;
+      var point=new IntPtr(320*65536+180);
+      bool sent=SendTestInput(hwnd,0x204,new IntPtr(2),point);
+      await Task.Delay(120);
+      sent&=SendTestInput(hwnd,0x205,IntPtr.Zero,point);
+      await Task.Delay(1900);
+      string focus=await Adb(androidId,shell+activity);
+      bool correct=i==1?focus.Contains("LauncherActivity"):focus.Contains("SettingsHomepageActivity");
+      TraceTest("Control step "+i+": "+(sent&&correct)+" "+focus.Trim());
+      if(i==1){
+         await Adb(androidId,shell+settings);
+         await Task.Delay(1800);
+         // DOWN, ENTER opens Settings search on the Android 17 test image.
+         foreach(int key in new[]{0x28,0x0D}){
+            int scan=key==0x28?0x150:0x1C;
+            SendTestInput(hwnd,0x100,new IntPtr(key),new IntPtr(1|(scan<<16)));
+            await Task.Delay(100);
+            SendTestInput(hwnd,0x101,new IntPtr(key),new IntPtr(unchecked((int)0xc0000001)|(scan<<16)));
+            await Task.Delay(450);
+         }
+         await Task.Delay(2000);
+         focus=await Adb(androidId,shell+activity);
+         TraceTest("Keyboard: "+focus.Contains("SearchActivity")+" "+focus.Trim());
+         await Adb(androidId,shell+settings);
+      }
+   }
+   HaltAndroid();
+   TraceTest("Control reset: "+(Toggle("controlPhone").IsChecked==false&&!Toggle("controlPhone").IsVisible));
+ }
+#endif
  async Task CheckAndroid(){
     Get<RadioButton>("androidTab").IsChecked=true;
     Snapshot("cast.png");
@@ -497,7 +577,8 @@ partial class LumaCast {
       var all=ParseDevices(await Adb(androidId,"devices -l"));
       var emu=all.Find(d=>d.Serial=="127.0.0.1:5577"&&d.Status=="device");
       TraceTest("emulator: "+(emu!=null));
-      if(emu!=null){Rotate(1);Play(emu);await Task.Delay(11000);}
+      if(emu!=null&&Environment.GetCommandLineArgs().Contains("--test-control"))await TestControl(emu);
+      else if(emu!=null){Rotate(1);Play(emu);await Task.Delay(11000);}
     }
 #endif
     w.Close();
